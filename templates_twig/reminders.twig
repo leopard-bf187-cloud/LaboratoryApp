@@ -1,0 +1,32 @@
+{% extends "layout.twig" %}
+{% block title %}Напоминания{% endblock %}
+{% block content %}
+<h1>Напоминания</h1>
+<p>Создайте одноразовое напоминание о заполнении дневника. Время указывается по Кишинёву (Europe/Chisinau).</p>
+{% if error %}
+    <div class="info-box">{{ error }}</div>
+{% endif %}
+<form action="index.php?page=reminder_store" method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="remind_at">Дата и время</label>
+    <input type="datetime-local" id="remind_at" name="remind_at" value="{{ default_time }}" required>
+    <button type="submit">Создать напоминание</button>
+</form>
+<h2>Мои напоминания</h2>
+{% if reminders is empty %}
+    <div class="info-box">Напоминаний пока нет.</div>
+{% else %}
+    <table>
+        <thead><tr><th>Дата и время</th><th>Статус</th><th>Время обработки</th></tr></thead>
+        <tbody>
+        {% for item in reminders %}
+            <tr>
+                <td>{{ item.remind_at|date('d.m.Y H:i', 'Europe/Chisinau') }}</td>
+                <td>{{ item.triggered_at ? 'Обработано' : 'Ожидает' }}</td>
+                <td>{% if item.triggered_at %}{{ item.triggered_at|date('d.m.Y H:i:s', 'Europe/Chisinau') }}{% else %}—{% endif %}</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+{% endif %}
+{% endblock %}
