@@ -1,0 +1,17 @@
+{% extends "layout.twig" %}
+{% block title %}Уведомления{% endblock %}
+{% block content %}
+<h1>Уведомления</h1>
+{% if notifications is empty %}
+    <div class="info-box">Уведомлений пока нет.</div>
+{% else %}
+    <table>
+        <thead><tr><th>Дата и время</th><th>Уведомление</th><th>Тип события</th></tr></thead>
+        <tbody>
+        {% for item in notifications %}
+            <tr><td>{{ item.created_at }}</td><td>{{ item.message }}</td><td>{{ item.event_type }}</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+{% endif %}
+{% endblock %}
