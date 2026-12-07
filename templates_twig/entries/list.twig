@@ -12,6 +12,10 @@
     {% endif %}
 </h1>
 
+{% if notification_warning|default('') %}
+    <div class="info-box">{{ notification_warning }}</div>
+{% endif %}
+
 <div class="button-group">
     <a href="index.php?page=create" class="button-link">Добавить запись</a>
 </div>
