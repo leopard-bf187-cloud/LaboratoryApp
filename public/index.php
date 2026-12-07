@@ -21,6 +21,7 @@ require_once __DIR__ . '/../src/Service/MoodEntryFormHandler.php';
 require_once __DIR__ . '/../src/Repository/AttachmentRepository.php';
 require_once __DIR__ . '/../src/Service/AttachmentStorage.php';
 require_once __DIR__ . '/../src/Service/NotificationService.php';
+require_once __DIR__ . '/../src/Repository/ReminderRepository.php';
 
 require_once __DIR__ . '/../src/Helpers.php';
 
@@ -267,6 +268,33 @@ switch ($page) {
             'order' => $order,
             'query' => $query,
         ]));
+        break;
+
+    case 'reminders':
+        Middleware::requireAuth();
+        $repository = new ReminderRepository($pdo);
+        $zone = new DateTimeZone('Europe/Chisinau');
+        $error = $_SESSION['reminder_error'] ?? '';
+        unset($_SESSION['reminder_error']);
+        echo $twig->render('reminders.twig', array_merge(baseViewData(), ['reminders' => $repository->listByUser(Middleware::userId()), 'default_time' => (new DateTimeImmutable('+4 minutes', $zone))->format('Y-m-d\\TH:i'), 'error' => $error]));
+        break;
+
+    case 'reminder_store':
+        Middleware::requireAuth();
+        if (!isPost()) {
+            redirect('index.php?page=reminders');
+        }
+        requireValidCsrf();
+        $zone = new DateTimeZone('Europe/Chisinau');
+        $value = $_POST['remind_at'] ?? '';
+        $when = is_string($value) ? DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i', $value, $zone) : false;
+        if (!$when || $when->format('Y-m-d\\TH:i') !== $value || $when <= new DateTimeImmutable('now', $zone)) {
+            $_SESSION['reminder_error'] = 'Укажите корректную дату и время в будущем.';
+            redirect('index.php?page=reminders');
+        }
+        $repository = new ReminderRepository($pdo);
+        $repository->create(Middleware::userId(), $when);
+        redirect('index.php?page=reminders');
         break;
 
     case 'notifications':
