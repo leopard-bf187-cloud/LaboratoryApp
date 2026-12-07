@@ -20,6 +20,7 @@ require_once __DIR__ . '/../src/Service/AuthService.php';
 require_once __DIR__ . '/../src/Service/MoodEntryFormHandler.php';
 require_once __DIR__ . '/../src/Repository/AttachmentRepository.php';
 require_once __DIR__ . '/../src/Service/AttachmentStorage.php';
+require_once __DIR__ . '/../src/Service/NotificationService.php';
 
 require_once __DIR__ . '/../src/Helpers.php';
 
@@ -34,6 +35,7 @@ $entryRepository = new MoodEntryRepository($pdo);
 $attachmentRepository = new AttachmentRepository($pdo);
 $storageConfig = parse_ini_file(__DIR__ . '/../.env', false, INI_SCANNER_RAW);
 $attachmentStorage = null;
+$notificationService = new NotificationService($pdo, $storageConfig ?: []);
 
 function getAttachmentStorage(): AttachmentStorage
 {
@@ -255,13 +257,23 @@ switch ($page) {
                 : $entryRepository->getRecordsByUserId(Middleware::userId(), $sortField, $order);
         }
 
+        $notificationWarning = $_SESSION['notification_warning'] ?? '';
+        unset($_SESSION['notification_warning']);
         echo $twig->render('entries/list.twig', array_merge(baseViewData(), [
+            'notification_warning' => $notificationWarning,
             'entries' => $entries,
             'attachments_by_entry' => $attachmentRepository->findByEntryIds($entries),
             'sort' => $sortField,
             'order' => $order,
             'query' => $query,
         ]));
+        break;
+
+    case 'notifications':
+        Middleware::requireAuth();
+        $stmt = $pdo->prepare('SELECT event_type, message, created_at FROM notifications WHERE user_id = :user_id ORDER BY created_at DESC, id DESC LIMIT 100');
+        $stmt->execute(['user_id' => Middleware::userId()]);
+        echo $twig->render('notifications.twig', array_merge(baseViewData(), ['notifications' => $stmt->fetchAll()]));
         break;
 
     case 'create':
@@ -288,6 +300,12 @@ switch ($page) {
         $result = $entryFormHandler->create(Middleware::userId(), $_POST);
 
         if ($result['success']) {
+            try {
+                $notificationService->entryCreated(Middleware::userId(), (int)$result['id']);
+            } catch (Throwable $error) {
+                error_log('Notification dispatch failed for entry ' . (int)$result['id'] . ': ' . get_class($error));
+                $_SESSION['notification_warning'] = 'Запись сохранена, но отправить уведомление не удалось.';
+            }
             try {
                 attachUploadedFile((int)$result['id'], $attachmentRepository);
             } catch (Throwable $error) {
